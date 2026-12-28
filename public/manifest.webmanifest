@@ -1,0 +1,19 @@
+{
+  "name": "MuscleLab — 健身解剖与容量工作台",
+  "short_name": "MuscleLab",
+  "description": "面向重度健身爱好者的双语肌群解剖、周容量热力图与饮食宏量备餐工具",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#090B0E",
+  "theme_color": "#090B0E",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
