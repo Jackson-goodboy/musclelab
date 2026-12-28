@@ -272,8 +272,8 @@ export const App: React.FC = () => {
 
   return (
     <div className="min-h-dvh bg-[#090B0E] text-[#F3F5F8]">
-      {/* Compact Single-Line Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-[#1E2530] bg-[#090B0E]/92 backdrop-blur-md">
+      {/* Compact Single-Line Top Bar with iOS safe-area top inset */}
+      <header className="pt-safe sticky top-0 z-30 border-b border-[#1E2530] bg-[#090B0E]/95 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-2.5">
             <div className="flex h-7 w-7 items-center justify-center rounded-md bg-[#C8F542] text-sm font-black text-[#090B0E]">
@@ -377,12 +377,12 @@ export const App: React.FC = () => {
         )}
       </main>
 
-      {/* One-Handed Mobile Bottom Navigation */}
+      {/* One-Handed Mobile Bottom Navigation with iOS safe-area bottom inset */}
       <nav
-        className="fixed right-0 bottom-0 left-0 z-30 border-t border-[#1E2530] bg-[#0D1016]/95 backdrop-blur-md md:hidden"
+        className="pb-safe fixed right-0 bottom-0 left-0 z-30 border-t border-[#1E2530] bg-[#0D1016]/95 backdrop-blur-md md:hidden"
         aria-label="移动端底部导航"
       >
-        <div className="grid grid-cols-3">
+        <div className="grid grid-cols-4">
           {navItems.map((item) => {
             const active = activeTab === item.id;
             return (
@@ -399,6 +399,27 @@ export const App: React.FC = () => {
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            className="relative flex flex-col items-center justify-center gap-1 py-2.5 text-xs font-semibold text-[#939EAE] transition-colors hover:text-[#F3F5F8]"
+          >
+            <span className="relative">
+              <Settings2 className="h-4 w-4" />
+              {syncConfig.enabled && syncConfig.githubToken.trim() && (
+                <span
+                  className={`absolute -top-0.5 -right-1 h-2 w-2 rounded-full ${
+                    syncState === 'error'
+                      ? 'bg-[#EF4444]'
+                      : syncState === 'synced'
+                      ? 'bg-[#4ADE80]'
+                      : 'bg-[#FBBF24]'
+                  }`}
+                />
+              )}
+            </span>
+            <span>设置/同步</span>
+          </button>
         </div>
       </nav>
 
