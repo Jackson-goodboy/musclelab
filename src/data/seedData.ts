@@ -1,4 +1,11 @@
-import type { FlashcardProgress, MacroProfile, MealPlan, TtsConfig, WorkoutSession } from '../types';
+import type {
+  FlashcardProgress,
+  MacroProfile,
+  MealPlan,
+  SyncConfig,
+  TtsConfig,
+  WorkoutSession,
+} from '../types';
 
 function daysAgoDateStr(daysAgo: number): string {
   const d = new Date();
@@ -473,4 +480,12 @@ export const DEFAULT_TTS_CONFIG: TtsConfig = {
   azureVoice: 'en-US-AndrewMultilingualNeural',
   edgeEndpoint: '',
   allowBrowserFallback: false,
+};
+
+export const DEFAULT_SYNC_CONFIG: SyncConfig = {
+  enabled: false,
+  githubToken: '',
+  gistId: '',
+  autoSync: true,
+  lastSyncedAt: null,
 };

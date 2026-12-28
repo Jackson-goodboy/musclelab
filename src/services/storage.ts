@@ -3,6 +3,7 @@ import type {
   MacroProfile,
   MealPlan,
   MuscleLabBackup,
+  SyncConfig,
   TtsConfig,
   WorkoutSession,
 } from '../types';
@@ -10,6 +11,7 @@ import {
   createSeedWorkouts,
   DEFAULT_FLASHCARD_PROGRESS,
   DEFAULT_MACRO_PROFILE,
+  DEFAULT_SYNC_CONFIG,
   DEFAULT_TTS_CONFIG,
   SEED_MEAL_PLANS,
 } from '../data/seedData';
@@ -24,6 +26,7 @@ export interface PersistedState {
   macroProfile: MacroProfile;
   flashcardProgress: FlashcardProgress;
   ttsConfig: TtsConfig;
+  updatedAt: number;
 }
 
 function openIdb(): Promise<IDBDatabase | null> {
@@ -79,6 +82,14 @@ function writeLs(key: string, value: unknown): void {
   void idbSet(key, value);
 }
 
+export function loadSyncConfig(): SyncConfig {
+  return readLs<SyncConfig>('syncConfig', DEFAULT_SYNC_CONFIG);
+}
+
+export function saveSyncConfig(config: SyncConfig): void {
+  writeLs('syncConfig', config);
+}
+
 export function loadInitialState(): PersistedState {
   const initialized = localStorage.getItem(LS_PREFIX + 'initialized');
   if (!initialized) {
@@ -88,6 +99,7 @@ export function loadInitialState(): PersistedState {
       macroProfile: DEFAULT_MACRO_PROFILE,
       flashcardProgress: DEFAULT_FLASHCARD_PROGRESS,
       ttsConfig: DEFAULT_TTS_CONFIG,
+      updatedAt: 0, // Seed data starts at 0 so cloud data always wins on a fresh device
     };
     saveFullState(seed);
     localStorage.setItem(LS_PREFIX + 'initialized', '1');
@@ -100,6 +112,7 @@ export function loadInitialState(): PersistedState {
     macroProfile: readLs<MacroProfile>('macroProfile', DEFAULT_MACRO_PROFILE),
     flashcardProgress: readLs<FlashcardProgress>('flashcardProgress', DEFAULT_FLASHCARD_PROGRESS),
     ttsConfig: readLs<TtsConfig>('ttsConfig', DEFAULT_TTS_CONFIG),
+    updatedAt: readLs<number>('updatedAt', 0),
   };
 }
 
@@ -113,6 +126,7 @@ export function saveFullState(state: PersistedState): void {
   writeLs('macroProfile', state.macroProfile);
   writeLs('flashcardProgress', state.flashcardProgress);
   writeLs('ttsConfig', state.ttsConfig);
+  writeLs('updatedAt', state.updatedAt);
 }
 
 export function resetToSeedState(): PersistedState {
@@ -122,6 +136,7 @@ export function resetToSeedState(): PersistedState {
     macroProfile: DEFAULT_MACRO_PROFILE,
     flashcardProgress: DEFAULT_FLASHCARD_PROGRESS,
     ttsConfig: readLs<TtsConfig>('ttsConfig', DEFAULT_TTS_CONFIG),
+    updatedAt: Date.now(),
   };
   saveFullState(seed);
   localStorage.setItem(LS_PREFIX + 'initialized', '1');
@@ -135,6 +150,7 @@ export function clearAllUserData(): PersistedState {
     macroProfile: DEFAULT_MACRO_PROFILE,
     flashcardProgress: DEFAULT_FLASHCARD_PROGRESS,
     ttsConfig: readLs<TtsConfig>('ttsConfig', DEFAULT_TTS_CONFIG),
+    updatedAt: Date.now(),
   };
   saveFullState(empty);
   localStorage.setItem(LS_PREFIX + 'initialized', '1');
@@ -145,13 +161,14 @@ export function createBackupPayload(state: PersistedState): MuscleLabBackup {
   return {
     version: 1,
     exportedAt: new Date().toISOString(),
+    updatedAt: state.updatedAt || Date.now(),
     workouts: state.workouts,
     mealPlans: state.mealPlans,
     macroProfile: state.macroProfile,
     flashcardProgress: state.flashcardProgress,
     ttsConfig: {
       ...state.ttsConfig,
-      azureKey: '', // Do not leak API keys in plain backup exports by default
+      azureKey: '', // Do not leak API keys in plain backup exports or cloud sync
     },
   };
 }
@@ -164,12 +181,19 @@ export function parseBackupPayload(jsonStr: string): PersistedState {
   if (!Array.isArray(parsed.workouts) || !Array.isArray(parsed.mealPlans)) {
     throw new Error('缺少必需的 workouts 或 mealPlans 字段');
   }
+  const existingTts = readLs<TtsConfig>('ttsConfig', DEFAULT_TTS_CONFIG);
   return {
     workouts: parsed.workouts,
     mealPlans: parsed.mealPlans,
     macroProfile: parsed.macroProfile ?? DEFAULT_MACRO_PROFILE,
     flashcardProgress: parsed.flashcardProgress ?? DEFAULT_FLASHCARD_PROGRESS,
-    ttsConfig: parsed.ttsConfig ?? DEFAULT_TTS_CONFIG,
+    ttsConfig: parsed.ttsConfig
+      ? {
+          ...parsed.ttsConfig,
+          azureKey: parsed.ttsConfig.azureKey || existingTts.azureKey,
+        }
+      : existingTts,
+    updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : Date.now(),
   };
 }
 

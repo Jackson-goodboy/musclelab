@@ -1,7 +1,11 @@
 import React, { useRef, useState } from 'react';
 import {
   CheckCircle2,
+  Cloud,
+  CloudDownload,
+  CloudUpload,
   Download,
+  RefreshCw,
   RotateCcw,
   Trash2,
   Upload,
@@ -9,13 +13,19 @@ import {
   X,
 } from 'lucide-react';
 import { speakAnatomyTerm } from '../../services/ttsService';
-import type { TtsConfig, TtsProvider } from '../../types';
+import type { SyncConfig, TtsConfig, TtsProvider } from '../../types';
 
 interface SettingsModalProps {
   open: boolean;
   ttsConfig: TtsConfig;
+  syncConfig: SyncConfig;
+  syncBusy: boolean;
   onClose: () => void;
   onChangeTtsConfig: (next: TtsConfig) => void;
+  onChangeSyncConfig: (next: SyncConfig) => void;
+  onSyncSmart: () => Promise<string>;
+  onSyncPull: () => Promise<string>;
+  onSyncPush: () => Promise<string>;
   onExportBackup: () => void;
   onImportBackup: (jsonText: string) => void;
   onResetSeed: () => void;
@@ -25,8 +35,14 @@ interface SettingsModalProps {
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   open,
   ttsConfig,
+  syncConfig,
+  syncBusy,
   onClose,
   onChangeTtsConfig,
+  onChangeSyncConfig,
+  onSyncSmart,
+  onSyncPull,
+  onSyncPush,
   onExportBackup,
   onImportBackup,
   onResetSeed,
@@ -40,6 +56,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const patchTts = (partial: Partial<TtsConfig>) =>
     onChangeTtsConfig({ ...ttsConfig, ...partial });
+
+  const patchSync = (partial: Partial<SyncConfig>) =>
+    onChangeSyncConfig({ ...syncConfig, ...partial });
+
+  const runSyncAction = async (fn: () => Promise<string>) => {
+    try {
+      const msg = await fn();
+      setFeedback({ ok: true, text: msg });
+    } catch (err) {
+      setFeedback({
+        ok: false,
+        text: err instanceof Error ? err.message : '云端同步失败，请检查网络或 Token。',
+      });
+    }
+  };
 
   const handleFileImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -96,8 +127,101 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
         )}
 
-        {/* Section 1: Data Backup & Seed Management */}
+        {/* Section 0: GitHub Private Gist Cloud Sync */}
         <div className="mt-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[#F3F5F8]">
+              <Cloud className="h-4 w-4 text-[#C8F542]" />
+              跨设备自动同步（GitHub 私有 Gist）
+            </h3>
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-[#CBD5E1]">
+              <input
+                type="checkbox"
+                checked={syncConfig.enabled}
+                onChange={(e) => patchSync({ enabled: e.target.checked })}
+                className="h-3.5 w-3.5 accent-[#C8F542]"
+              />
+              <span>启用云同步</span>
+            </label>
+          </div>
+
+          <p className="text-xs text-[#939EAE]">
+            在 GitHub 生成仅含 <code className="text-[#F3F5F8]">gist</code> 权限的 Personal Access Token 填入即可；Token 仅存本机浏览器，绝不会上传或导出。第二台设备填入同一 Token 后自动发现云端私有 Gist。
+          </p>
+
+          <div className="grid grid-cols-1 gap-2.5 rounded-lg border border-[#1E2530] bg-[#090B0E] p-3">
+            <div>
+              <label className="block text-xs text-[#939EAE]">GitHub Token（需 gist 权限）</label>
+              <input
+                type="password"
+                value={syncConfig.githubToken}
+                onChange={(e) => patchSync({ githubToken: e.target.value })}
+                placeholder="ghp_xxxx...（仅保存在当前设备 localStorage）"
+                className="mt-1 w-full rounded border border-[#232A35] bg-[#11151B] px-3 py-1.5 text-xs text-[#F3F5F8] focus:border-[#C8F542] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs text-[#939EAE]">Gist ID（可选，留空自动发现或创建）</label>
+              <input
+                type="text"
+                value={syncConfig.gistId}
+                onChange={(e) => patchSync({ gistId: e.target.value })}
+                placeholder="首次同步后自动填充"
+                className="tabular-nums mt-1 w-full rounded border border-[#232A35] bg-[#11151B] px-3 py-1.5 text-xs text-[#F3F5F8] focus:border-[#C8F542] focus:outline-none"
+              />
+            </div>
+
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-[#CBD5E1]">
+              <input
+                type="checkbox"
+                checked={syncConfig.autoSync}
+                onChange={(e) => patchSync({ autoSync: e.target.checked })}
+                className="h-3.5 w-3.5 accent-[#C8F542]"
+              />
+              <span>修改数据后自动推送（2.5 秒防抖），打开应用与断网重连时自动同步</span>
+            </label>
+
+            <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-3">
+              <button
+                type="button"
+                disabled={syncBusy || !syncConfig.githubToken.trim()}
+                onClick={() => runSyncAction(onSyncSmart)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-md bg-[#C8F542] px-2.5 py-2 text-xs font-semibold text-[#090B0E] hover:opacity-90 disabled:opacity-40"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${syncBusy ? 'animate-spin' : ''}`} />
+                智能同步
+              </button>
+              <button
+                type="button"
+                disabled={syncBusy || !syncConfig.githubToken.trim()}
+                onClick={() => runSyncAction(onSyncPull)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-md border border-[#333D4D] bg-[#171C24] px-2.5 py-2 text-xs font-medium text-[#F3F5F8] hover:border-[#C8F542] disabled:opacity-40"
+              >
+                <CloudDownload className="h-3.5 w-3.5" />
+                拉取云端
+              </button>
+              <button
+                type="button"
+                disabled={syncBusy || !syncConfig.githubToken.trim()}
+                onClick={() => runSyncAction(onSyncPush)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-md border border-[#333D4D] bg-[#171C24] px-2.5 py-2 text-xs font-medium text-[#F3F5F8] hover:border-[#C8F542] disabled:opacity-40"
+              >
+                <CloudUpload className="h-3.5 w-3.5" />
+                推送云端
+              </button>
+            </div>
+
+            {syncConfig.lastSyncedAt && (
+              <div className="tabular-nums text-[11px] text-[#647084]">
+                上次同步：{new Date(syncConfig.lastSyncedAt).toLocaleString('zh-CN')}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Section 1: Data Backup & Seed Management */}
+        <div className="mt-6 space-y-3 border-t border-[#232A35] pt-5">
           <h3 className="text-sm font-semibold text-[#F3F5F8]">
             本地持久化与 JSON 备份（localStorage + IndexedDB）
           </h3>

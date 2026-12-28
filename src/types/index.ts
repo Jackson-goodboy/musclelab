@@ -145,9 +145,18 @@ export interface TtsConfig {
   allowBrowserFallback: boolean;
 }
 
+export interface SyncConfig {
+  enabled: boolean;
+  githubToken: string;
+  gistId: string;
+  autoSync: boolean;
+  lastSyncedAt: string | null;
+}
+
 export interface MuscleLabBackup {
   version: number;
   exportedAt: string;
+  updatedAt?: number;
   workouts: WorkoutSession[];
   mealPlans: MealPlan[];
   macroProfile: MacroProfile;
