@@ -134,7 +134,7 @@ export interface FlashcardProgress {
   wrongQueue: string[]; // muscle IDs
 }
 
-export type TtsProvider = 'none' | 'azure' | 'edge' | 'browser';
+export type TtsProvider = 'builtin' | 'none' | 'azure' | 'edge' | 'browser';
 
 export interface TtsConfig {
   provider: TtsProvider;

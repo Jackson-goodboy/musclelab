@@ -72,9 +72,9 @@ export const AnatomyLab: React.FC<AnatomyLabProps> = ({
     setTtsNotice(null);
   };
 
-  const handleSpeak = async (text: string) => {
+  const handleSpeak = async (text: string, muscleId: string) => {
     setSpeaking(true);
-    const res = await speakAnatomyTerm(text, ttsConfig);
+    const res = await speakAnatomyTerm(text, ttsConfig, muscleId);
     setSpeaking(false);
     setTtsNotice({ ok: res.ok, text: res.message });
   };
@@ -128,6 +128,7 @@ export const AnatomyLab: React.FC<AnatomyLabProps> = ({
       {subTab === 'quiz' ? (
         <FlashcardQuiz
           progress={flashcardProgress}
+          ttsConfig={ttsConfig}
           onUpdateProgress={onUpdateFlashcardProgress}
         />
       ) : (
@@ -191,12 +192,12 @@ export const AnatomyLab: React.FC<AnatomyLabProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => handleSpeak(selectedMuscle.nameEn)}
+                  onClick={() => handleSpeak(selectedMuscle.nameEn, selectedMuscle.id)}
                   disabled={speaking}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-[#333D4D] bg-[#171C24] px-3 py-2 text-xs font-medium text-[#F3F5F8] transition-colors hover:border-[#C8F542] hover:text-[#C8F542] disabled:opacity-50"
                 >
                   <Volume2 className="h-4 w-4" />
-                  {speaking ? '朗读中...' : '英文发音'}
+                  {speaking ? '朗读中...' : '真人发音'}
                 </button>
               </div>
 

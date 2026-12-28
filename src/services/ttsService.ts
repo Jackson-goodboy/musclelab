@@ -121,28 +121,78 @@ function speakViaBrowser(text: string): TtsResult {
   return { ok: true, providerUsed: 'browser', message: '已通过本地浏览器语音朗读' };
 }
 
+async function playAudioUrl(url: string): Promise<void> {
+  const audio = new Audio(url);
+  activeAudio = audio;
+  return new Promise((resolve, reject) => {
+    audio.onended = () => {
+      if (activeAudio === audio) activeAudio = null;
+      resolve();
+    };
+    audio.onerror = () => {
+      if (activeAudio === audio) activeAudio = null;
+      reject(new Error('内置音频加载失败'));
+    };
+    audio.play().then(resolve).catch(reject);
+  });
+}
+
+async function speakViaBuiltinAudio(muscleId?: string): Promise<TtsResult | null> {
+  if (!muscleId) return null;
+  const safeId = muscleId.replace(/[^a-z0-9_]/gi, '');
+  if (!safeId) return null;
+  const url = `./audio/muscles/${safeId}.mp3`;
+  await playAudioUrl(url);
+  return {
+    ok: true,
+    providerUsed: 'builtin',
+    message: '已播放内置 Neural 真人语音（en-US-Andrew）',
+  };
+}
+
 /**
  * Pluggable TTS facade.
- * Never auto-blasts robotic system speech unless user explicitly enables browser fallback or configures Azure/Edge TTS.
+ * Defaults to pre-bundled studio-quality Microsoft Neural MP3 clips for zero-config offline playback,
+ * while still supporting custom Azure Neural TTS or Edge TTS proxies.
  */
-export async function speakAnatomyTerm(text: string, config: TtsConfig): Promise<TtsResult> {
+export async function speakAnatomyTerm(
+  text: string,
+  config: TtsConfig,
+  muscleId?: string
+): Promise<TtsResult> {
   stopCurrentPlayback();
 
   try {
     if (config.provider === 'azure') {
       const res = await speakViaAzure(text, config);
-      if (res.ok || !config.allowBrowserFallback) return res;
+      if (res.ok) return res;
+      if (muscleId) {
+        const builtin = await speakViaBuiltinAudio(muscleId);
+        if (builtin) return builtin;
+      }
+      if (!config.allowBrowserFallback) return res;
       return speakViaBrowser(text);
     }
 
     if (config.provider === 'edge') {
       const res = await speakViaEdgeProxy(text, config);
-      if (res.ok || !config.allowBrowserFallback) return res;
+      if (res.ok) return res;
+      if (muscleId) {
+        const builtin = await speakViaBuiltinAudio(muscleId);
+        if (builtin) return builtin;
+      }
+      if (!config.allowBrowserFallback) return res;
       return speakViaBrowser(text);
     }
 
     if (config.provider === 'browser') {
       return speakViaBrowser(text);
+    }
+
+    // Default ('builtin' or legacy 'none'): play pre-bundled Neural MP3 clip if available
+    if (muscleId) {
+      const builtin = await speakViaBuiltinAudio(muscleId);
+      if (builtin) return builtin;
     }
 
     if (config.allowBrowserFallback) {
@@ -152,10 +202,23 @@ export async function speakAnatomyTerm(text: string, config: TtsConfig): Promise
     return {
       ok: false,
       providerUsed: 'none',
-      message: '尚未配置 Azure Neural / Edge TTS 语音引擎。可在「设置」中接入高质量人声，或手动开启本地浏览器朗读回退。',
+      message: '未找到该词条的内置语音，请在「设置 / 同步」中配置 Azure Neural / Edge TTS。',
     };
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : '语音请求异常';
+    if (muscleId && config.provider !== 'builtin') {
+      try {
+        const builtin = await speakViaBuiltinAudio(muscleId);
+        if (builtin) {
+          return {
+            ...builtin,
+            message: `${errMsg}，已自动切换至内置 Neural 语音。`,
+          };
+        }
+      } catch {
+        // Continue to fallback
+      }
+    }
     if (config.allowBrowserFallback) {
       const fallback = speakViaBrowser(text);
       return {
@@ -166,7 +229,7 @@ export async function speakAnatomyTerm(text: string, config: TtsConfig): Promise
     return {
       ok: false,
       providerUsed: 'none',
-      message: `${errMsg}。请检查网络或「设置」中的 TTS 配置。`,
+      message: `${errMsg}。请检查网络或「设置 / 同步」中的 TTS 配置。`,
     };
   }
 }

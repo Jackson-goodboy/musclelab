@@ -90,7 +90,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   const handleTestTts = async () => {
-    const res = await speakAnatomyTerm('Pectoralis major, clavicular head', ttsConfig);
+    const res = await speakAnatomyTerm(
+      'Pectoralis major, clavicular head',
+      ttsConfig,
+      'sample_test'
+    );
     setFeedback({ ok: res.ok, text: res.message });
   };
 
@@ -320,10 +324,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               onChange={(e) => patchTts({ provider: e.target.value as TtsProvider })}
               className="mt-1 w-full rounded-lg border border-[#232A35] bg-[#090B0E] px-3 py-2 text-sm text-[#F3F5F8] focus:border-[#C8F542] focus:outline-none"
             >
-              <option value="none">未配置（仅友好提示，不强行触发机械音）</option>
-              <option value="azure">Azure Neural TTS（推荐 · 直连微软高保真神经语音）</option>
+              <option value="builtin">内置 Neural 真人语音（推荐 · 免配置离线秒播）</option>
+              <option value="azure">Azure Neural TTS（自定义微软语音 Key）</option>
               <option value="edge">Edge TTS 代理接口（自定义 HTTP POST Endpoint）</option>
-              <option value="browser">本地浏览器 SpeechSynthesis（离线可用）</option>
+              <option value="browser">本地浏览器 SpeechSynthesis（机械音备选）</option>
+              <option value="none">关闭外部引擎（仍优先播内置 Neural 音频）</option>
             </select>
           </div>
 

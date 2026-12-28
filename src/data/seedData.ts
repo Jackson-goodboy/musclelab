@@ -474,7 +474,7 @@ export const DEFAULT_FLASHCARD_PROGRESS: FlashcardProgress = {
 };
 
 export const DEFAULT_TTS_CONFIG: TtsConfig = {
-  provider: 'none',
+  provider: 'builtin',
   azureKey: '',
   azureRegion: 'eastus',
   azureVoice: 'en-US-AndrewMultilingualNeural',
