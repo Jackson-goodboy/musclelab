@@ -31,6 +31,23 @@ export interface Muscle {
   weeklyVolumeTarget: WeeklyVolumeTarget;
 }
 
+export type JointRole = 'mobility' | 'stability';
+
+export interface Joint {
+  id: string;
+  nameZh: string;
+  nameEn: string;
+  latinName: string;
+  jointType: string;
+  role: JointRole;
+  degreesOfFreedom: number;
+  movements: string[];
+  primaryMuscles: string[];
+  trainingSignificance: string;
+  injuryRisks: string[];
+  prehabDrills: string[];
+}
+
 export type EquipmentType = 'barbell' | 'dumbbell' | 'cable' | 'machine' | 'bodyweight';
 export type ExerciseType = 'compound' | 'isolation';
 
